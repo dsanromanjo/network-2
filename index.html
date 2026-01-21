@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Network interactivo</title>
+
+<!-- D3 -->
+<script src="https://d3js.org/d3.v7.min.js"></script>
+
+<style>
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+line {
+  stroke: #555;
+  stroke-width: 1.2px;
+}
+
+circle {
+  fill: #4fc3f7;
+  cursor: grab;
+  transition: fill 0.2s;
+}
+
+circle:hover {
+  fill: #81d4fa;
+}
+</style>
+</head>
+
+<body>
+<svg width="100%" height="100%"></svg>
+
+<script>
+const width = window.innerWidth;
+const height = window.innerHeight;
+
+// NODOS y LINKS
+const nodes = d3.range(25).map(i => ({ id: i }));
+const links = d3.range(35).map(() => ({
+  source: Math.floor(Math.random() * nodes.length),
+  target: Math.floor(Math.random() * nodes.length)
+}));
+
+const svg = d3.select("svg");
+
+// SIMULACIÓN
+const simulation = d3.forceSimulation(nodes)
+  .force("link", d3.forceLink(links).distance(80))
+  .force("charge", d3.forceManyBody().strength(-200))
+  .force("center", d3.forceCenter(width / 2, height / 2))
+  .alphaTarget(0.1);
+
+// LINKS
+const link = svg.append("g")
+  .selectAll("line")
+  .data(links)
+  .enter().append("line");
+
+// NODOS
+const node = svg.append("g")
+  .selectAll("circle")
+  .data(nodes)
+  .enter().append("circle")
+  .attr("r", 7)
+  .call(d3.drag()
+    .on("start", dragstarted)
+    .on("drag", dragged)
+    .on("end", dragended)
+  );
+
+// POSICIÓN DEL RATÓN
+let mouse = null;
+svg.on("mousemove", (event) => {
+  mouse = d3.pointer(event);
+  simulation.alphaTarget(0.3).restart();
+});
+
+svg.on("mouseleave", () => {
+  mouse = null;
+  simulation.alphaTarget(0);
+});
+
+// FUERZA DEL RATÓN - dinámica y elegante
+simulation.force("mouseForce", function(alpha) {
+  if (!mouse) return;
+  nodes.forEach(node => {
+    const dx = node.x - mouse[0];
+    const dy = node.y - mouse[1];
+    const dist2 = dx*dx + dy*dy;
+    const force = 50 / (dist2 + 50); // fuerza suave
+    node.vx += dx * force * alpha;
+    node.vy += dy * force * alpha;
+  });
+});
+
+// FUERZA PARA LIMITAR EL ÁREA - no dejar que se acerquen demasiado a los bordes
+simulation.force("boundaries", function() {
+  const padding = 80; // margen respecto al borde
+  nodes.forEach(node => {
+    if(node.x < padding) node.vx += (padding - node.x) * 0.1;
+    if(node.x > width - padding) node.vx += (width - padding - node.x) * 0.1;
+    if(node.y < padding) node.vy += (padding - node.y) * 0.1;
+    if(node.y > height - padding) node.vy += (height - padding - node.y) * 0.1;
+  });
+});
+
+// ACTUALIZAR POSICIONES
+simulation.on("tick", () => {
+  link
+    .attr("x1", d => d.source.x)
+    .attr("y1", d => d.source.y)
+    .attr("x2", d => d.target.x)
+    .attr("y2", d => d.target.y);
+
+  node
+    .attr("cx", d => d.x)
+    .attr("cy", d => d.y);
+});
+
+// DRAG
+function dragstarted(event, d) {
+  if (!event.active) simulation.alphaTarget(0.3).restart();
+  d.fx = d.x;
+  d.fy = d.y;
+}
+
+function dragged(event, d) {
+  d.fx = event.x;
+  d.fy = event.y;
+}
+
+function dragended(event, d) {
+  if (!event.active) simulation.alphaTarget(0);
+  d.fx = null;
+  d.fy = null;
+}
+</script>
+</body>
+</html>
